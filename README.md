@@ -1,4 +1,4 @@
-# Eventos Cloud Native – Semanas 1 a 5 (CDY2204)
+# Eventos Cloud Native – Semanas 1 a 6 (CDY2204)
 
 ## Cinthya Guzman / Matias Suarez
 
@@ -113,6 +113,106 @@ Respuesta `201 Created`:
 | 404 | El evento o la compra no existen |
 | 409 | No quedan entradas suficientes o el evento ya se realizó |
 | 503 | ventas-service no logra comunicarse con eventos-service |
+
+---
+
+## Semana 6 (Sumativa) – Gestión de usuarios con roles: Azure AD B2C + API Gateway + Spring Security
+
+**Caso:** sistema de gestión de reservas de eventos con tickets. Todos los endpoints quedan registrados en el
+**API Gateway**, y cada llamada necesita un **token JWT válido de Azure AD B2C**. Además, Spring Security
+**autoriza por rol** según el *custom claim* `extension_consultaRole` del token.
+
+```
+ Usuario ──login (user flow B2C)──► token JWT con "extension_consultaRole": "gerente" | "vendedor"
+    │
+    └─► API Gateway ──(autorizador JWT: firma, iss, aud)──► EC2 ──► Spring Security ──(rol)──► controller
+            │ sin token / token inválido → 401                       │ rol insuficiente → 403
+```
+
+### Requisitos del caso y endpoints
+
+| Requisito | Endpoint | Rol |
+|---|---|---|
+| Generar tickets | `POST /api/compras/{id}/tickets` | gerente |
+| Subir tickets a S3 | `POST /api/tickets/{id}/s3` · `POST /api/tickets/s3/pendientes` | gerente |
+| Descargar tickets por usuario o evento | `GET /api/tickets/descargar?usuario=` · `?eventoId=` · `GET /api/tickets/{id}/pdf` | gerente, vendedor |
+| Modificar detalles del ticket | `PUT /api/tickets/{id}` | gerente |
+| Eliminar tickets específicos | `DELETE /api/tickets/{id}` | gerente |
+| Estadísticas de ventas y reservas por evento | `GET /api/estadisticas/eventos` · `GET /api/estadisticas/eventos/{id}` | gerente, vendedor |
+
+Regla general: **GET** (consultar) → `gerente` o `vendedor`; **POST / PUT / DELETE** → solo `gerente`.
+`/actuator/health` es público (healthcheck de Docker).
+
+### Roles (custom claim en Azure AD B2C)
+
+| Paso en Azure | Detalle |
+|---|---|
+| Atributo de usuario | `consultaRole` (String) → en el token aparece como `extension_consultaRole` |
+| User flow `B2C_1_CloudNativeG10_RegistroLogin` | Atributo marcado en **atributos de usuario** y en **notificaciones de la aplicación** |
+| Formato del emisor (ISS) | Propiedades → compatibilidad de token → `https://<domain>/tfp/<tenant-id>/<policy>/v2.0/` (necesario para el autorizador del API Gateway) |
+| Usuarios de prueba | Gerente (`gerente`, acceso completo) y vendedora (`vendedor`, solo consulta) |
+| Token | Se ejecuta el user flow con respuesta a `https://jwt.ms` y se copia el token (dura 1 hora) |
+
+### Cambios en el código
+
+| Archivo | Cambio |
+|---|---|
+| `*/config/RolAzureConverter.java` | **Nuevo.** Lee `extension_consultaRole` del JWT y lo convierte en `ROLE_gerente` / `ROLE_vendedor` (sin distinguir mayúsculas) |
+| `*/config/SecurityConfig.java` | GET `/api/**` → `hasAnyRole(gerente, vendedor)`; el resto → `hasRole(gerente)`; usa un `JwtAuthenticationConverter` con el convertidor anterior |
+| `*/application.properties` | `issuer-uri` del user flow (formato `tfp`), `jwk-set-uri` (claves públicas del flujo) y `app.security.claim-rol` |
+| Pruebas | `SeguridadTests`: sin token → 401, gerente → 200, vendedor GET → 200, vendedor POST/DELETE → 403, token sin rol → 403 |
+
+| Variable / Secret | Valor |
+|---|---|
+| `ISSUER_URI` | `https://cloudnativeg10.b2clogin.com/tfp/d75d5096-c9b7-46bd-bf00-5498b3a931da/b2c_1_cloudnativeg10_registrologin/v2.0/` |
+| `AUDIENCE` | `4b6c5993-ccad-4a90-b661-f28831404e77` |
+| `JWK_SET_URI` (opcional, ya tiene valor por defecto) | `https://cloudnativeg10.b2clogin.com/cloudnativeg10.onmicrosoft.com/b2c_1_cloudnativeg10_registrologin/discovery/v2.0/keys` |
+| `ROLE_CLAIM` (opcional) | `extension_consultaRole` |
+
+### API Gateway (`APIGWCloudNativeS6`, stage `S6cloudNativeG10`)
+
+HTTP API con **todas** las rutas de ambos microservicios y el autorizador JWT `AzureB2C-JWT`
+(emisor = `ISSUER_URI`, audiencia = `AUDIENCE`, origen `$request.header.Authorization`) adjunto a cada ruta.
+Las integraciones son HTTP (método ANY) hacia `http://184.197.226.230:8081/...` (eventos) y `:8082/...` (ventas).
+En el Gateway las variables de ruta se llaman `{id}` aunque en Spring se llamen `compraId` o `eventoId`.
+
+| Integración (ANY) | Rutas |
+|---|---|
+| `:8081/api/eventos` | GET, POST `/api/eventos` |
+| `:8081/api/eventos/{id}` | GET `/api/eventos/{id}` |
+| `:8081/api/eventos/{id}/reservas` | POST `/api/eventos/{id}/reservas` |
+| `:8082/api/compras` | GET, POST `/api/compras` |
+| `:8082/api/compras/{id}` | GET, PUT `/api/compras/{id}` |
+| `:8082/api/compras/{id}/resumen` | GET `/api/compras/{id}/resumen` |
+| `:8082/api/compras/{id}/resumen/s3` | GET, POST, PUT, DELETE `/api/compras/{id}/resumen/s3` |
+| `:8082/api/compras/{id}/tickets` | POST `/api/compras/{id}/tickets` |
+| `:8082/api/tickets` | GET `/api/tickets` |
+| `:8082/api/tickets/{id}` | GET, PUT, DELETE `/api/tickets/{id}` |
+| `:8082/api/tickets/{id}/pdf` | GET `/api/tickets/{id}/pdf` |
+| `:8082/api/tickets/{id}/s3` | POST `/api/tickets/{id}/s3` |
+| `:8082/api/tickets/s3/pendientes` | POST `/api/tickets/s3/pendientes` |
+| `:8082/api/tickets/descargar` | GET `/api/tickets/descargar` |
+| `:8082/api/estadisticas/eventos` | GET `/api/estadisticas/eventos` |
+| `:8082/api/estadisticas/eventos/{id}` | GET `/api/estadisticas/eventos/{id}` |
+
+### Infraestructura de la Semana 6
+
+| Recurso | Valor |
+|---|---|
+| EC2 | `CloudNativeCDY2204` (t3.small, Amazon Linux 2023) con IP elástica `184.197.226.230` |
+| EFS | `CloudNativeCDY2204`, montado en `/mnt/efs` (también en `/etc/fstab`); el grupo de seguridad de la EC2 se asigna a los puntos de montaje (NFS 2049) |
+| S3 | bucket `cloudenativebackets3` |
+| Oracle | usuario/esquema `EVENTOS_S6` (tablas creadas por Hibernate), conexión con wallet en `~/eventos-app/wallet` |
+
+### Pruebas esperadas
+
+| Prueba | Resultado |
+|---|---|
+| Cualquier ruta del Gateway sin token | `401` (API Gateway) |
+| Gerente: `POST {gateway}/api/compras/{id}/tickets` | `201` |
+| Vendedor: `GET {gateway}/api/estadisticas/eventos` | `200` |
+| Vendedor: `DELETE {gateway}/api/tickets/{id}` | `403` (Spring Security: rol insuficiente) |
+| Directo a la EC2 sin token (`http://184.197.226.230:8082/api/compras`) | `401` (Spring Security) |
 
 ---
 
@@ -489,13 +589,13 @@ En el repositorio: **Settings → Secrets and variables → Actions → New repo
 | `EC2_USER` | `ec2-user` |
 | `EC2_SSH_KEY` | contenido completo del archivo `.pem` (incluye las líneas BEGIN/END) |
 | `DB_URL` | la URL JDBC del paso 1 |
-| `DB_USERNAME` | usuario/esquema de Oracle (`EVENTOS_S3`) |
+| `DB_USERNAME` | usuario/esquema de Oracle (`EVENTOS_S6`) |
 | `DB_PASSWORD` | contraseña de Oracle |
 | `S3_BUCKET` | nombre del bucket (Semana 2) |
 | `AWS_ACCESS_KEY_ID` | Learner Lab → AWS Details (Semana 2) |
 | `AWS_SECRET_ACCESS_KEY` | Learner Lab → AWS Details (Semana 2) |
 | `AWS_SESSION_TOKEN` | Learner Lab → AWS Details (Semana 2) |
-| `ISSUER_URI` | Emisor del token de Azure (Semana 5) |
+| `ISSUER_URI` | Emisor del token del user flow de Azure, formato `tfp` (Semana 6) |
 | `AUDIENCE` | Id. de aplicación (cliente) de Azure (Semana 5) |
 
 ### 5. Desplegar
