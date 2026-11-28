@@ -1,5 +1,6 @@
 package cl.duoc.ventas;
 
+import cl.duoc.ventas.config.RolAzureConverter;
 import cl.duoc.ventas.client.EventosClient;
 import cl.duoc.ventas.service.AlmacenamientoS3Service;
 import org.junit.jupiter.api.Test;
@@ -9,14 +10,20 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Semana 5: comprueba la configuracion de Spring Security (SecurityConfig).
- * jwt() simula un token ya validado, sin llamar a Azure.
+ * Semana 5 y 6: comprueba la configuracion de Spring Security (SecurityConfig).
+ *
+ * jwt() simula un token ya validado, sin llamar a Azure. Con conRol(...) el token trae el claim
+ * "extension_consultaRole" y se convierte en permiso con el MISMO RolAzureConverter de la aplicacion,
+ * asi se prueba la regla completa: claim del token -> rol -> 200 / 403.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -33,6 +40,13 @@ class SeguridadTests {
     @MockBean
     AlmacenamientoS3Service almacenamientoS3;
 
+    /** Token simulado con el claim de rol de Azure AD B2C. */
+    private static RequestPostProcessor conRol(String rol) {
+        return jwt()
+                .jwt(token -> token.claim("extension_consultaRole", rol))
+                .authorities(new RolAzureConverter("extension_consultaRole"));
+    }
+
     @Test
     void sinTokenResponde401() throws Exception {
         mvc.perform(get("/api/compras"))
@@ -40,9 +54,41 @@ class SeguridadTests {
     }
 
     @Test
-    void conTokenValidoResponde200() throws Exception {
-        mvc.perform(get("/api/compras").with(jwt()))
+    void gerentePuedeConsultar() throws Exception {
+        mvc.perform(get("/api/compras").with(conRol("gerente")))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void vendedorPuedeConsultar() throws Exception {
+        mvc.perform(get("/api/compras").with(conRol("vendedor")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void rolSinImportarMayusculas() throws Exception {
+        mvc.perform(get("/api/compras").with(conRol("Vendedor")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void tokenSinRolResponde403() throws Exception {
+        // Token valido (autenticado) pero sin el claim de rol: no tiene permisos
+        mvc.perform(get("/api/compras").with(jwt()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void vendedorNoPuedeModificar() throws Exception {
+        // El vendedor solo consulta: un DELETE responde 403 antes de llegar al controller
+        mvc.perform(delete("/api/tickets/1").with(conRol("vendedor")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void vendedorNoPuedeGenerarTickets() throws Exception {
+        mvc.perform(post("/api/compras/1/tickets").with(conRol("vendedor")))
+                .andExpect(status().isForbidden());
     }
 
     @Test

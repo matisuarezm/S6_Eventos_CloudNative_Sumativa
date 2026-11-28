@@ -45,7 +45,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 // Semana 5: los endpoints exigen autenticacion; estas pruebas se ejecutan como un usuario autenticado
-@WithMockUser
+// Semana 6: rol gerente = acceso completo (GET, POST, PUT, DELETE)
+@WithMockUser(roles = "gerente")
 class ResumenCompraControllerTests {
 
     @Autowired

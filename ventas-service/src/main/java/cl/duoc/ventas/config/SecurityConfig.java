@@ -1,11 +1,13 @@
 package cl.duoc.ventas.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.Customizer;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
@@ -24,10 +26,24 @@ import org.springframework.security.web.SecurityFilterChain;
  *
  * Asi la API queda protegida dos veces: en AWS API Gateway (autorizador JWT, Semana 4)
  * y aqui, aunque alguien llame directo a la IP de la EC2 sin pasar por el Gateway.
+ *
+ * Semana 6: ademas de autenticar, se AUTORIZA por rol (claim extension_consultaRole del token):
+ *   - vendedor (consulta): solo puede consultar -> peticiones GET.
+ *   - gerente  (admin)   : puede todo -> GET, POST, PUT y DELETE.
+ * Sin token -> 401 (no autenticado). Token valido pero sin el rol necesario -> 403 (prohibido).
+ * El API Gateway solo comprueba que el token sea valido; la decision por rol se toma aqui.
  */
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
+    /** Roles que vienen en el token (valores del atributo consultaRole en Azure). */
+    static final String GERENTE = "gerente";
+    static final String VENDEDOR = "vendedor";
+
+    /** Nombre del claim con el rol (application.properties -> app.security.claim-rol). */
+    @Value("${app.security.claim-rol}")
+    private String claimRol;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -39,10 +55,23 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Healthcheck de Docker Compose y del pipeline: debe responder sin token
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
-                        // Todo lo demas exige un JWT valido
-                        .anyRequest().authenticated())
-                // Valida el JWT con la configuracion de application.properties (issuer-uri y audiences)
-                .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
+                        // Consultas (GET): gerente y vendedor
+                        .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole(GERENTE, VENDEDOR)
+                        // Crear, modificar, subir y eliminar (POST, PUT, DELETE): solo gerente
+                        .anyRequest().hasRole(GERENTE))
+                // Valida el JWT (firma, iss, aud, exp) y le asigna el rol con jwtAuthenticationConverter()
+                .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
         return http.build();
+    }
+
+    /**
+     * Le indica a Spring Security que los permisos del usuario salen del claim de rol de Azure
+     * (y no de "scope", que es lo que usa por defecto).
+     */
+    @Bean
+    public JwtAuthenticationConverter jwtAuthenticationConverter() {
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(new RolAzureConverter(claimRol));
+        return converter;
     }
 }
