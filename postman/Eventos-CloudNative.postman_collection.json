@@ -70,7 +70,14 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/eventos"
+                  "raw": "{{gatewayUrl}}/api/eventos",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "eventos"
+                  ]
                 },
                 "description": "",
                 "auth": {
@@ -95,7 +102,15 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/estadisticas/eventos"
+                  "raw": "{{gatewayUrl}}/api/estadisticas/eventos",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "estadisticas",
+                    "eventos"
+                  ]
                 },
                 "description": "",
                 "auth": {
@@ -120,7 +135,14 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{ventasUrl}}/api/compras"
+                  "raw": "{{ventasUrl}}/api/compras",
+                  "host": [
+                    "{{ventasUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "compras"
+                  ]
                 },
                 "description": "",
                 "auth": {
@@ -160,7 +182,14 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/eventos"
+                  "raw": "{{gatewayUrl}}/api/eventos",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "eventos"
+                  ]
                 },
                 "description": ""
               },
@@ -188,7 +217,14 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/compras"
+                  "raw": "{{gatewayUrl}}/api/compras",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "compras"
+                  ]
                 },
                 "description": "",
                 "body": {
@@ -220,7 +256,22 @@
                 "method": "POST",
                 "header": [],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/compras/{{compraId}}/tickets?subirAutomaticamente=false"
+                  "raw": "{{gatewayUrl}}/api/compras/{{compraId}}/tickets?subirAutomaticamente=false",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "compras",
+                    "{{compraId}}",
+                    "tickets"
+                  ],
+                  "query": [
+                    {
+                      "key": "subirAutomaticamente",
+                      "value": "false"
+                    }
+                  ]
                 },
                 "description": "Requisito: Generar tickets. Solo gerente."
               },
@@ -244,7 +295,16 @@
                 "method": "POST",
                 "header": [],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/tickets/{{ticketId}}/s3"
+                  "raw": "{{gatewayUrl}}/api/tickets/{{ticketId}}/s3",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tickets",
+                    "{{ticketId}}",
+                    "s3"
+                  ]
                 },
                 "description": "Requisito: Subir tickets a S3."
               },
@@ -267,7 +327,22 @@
                 "method": "POST",
                 "header": [],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/tickets/s3/pendientes?eventoId={{eventoId}}"
+                  "raw": "{{gatewayUrl}}/api/tickets/s3/pendientes?eventoId={{eventoId}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tickets",
+                    "s3",
+                    "pendientes"
+                  ],
+                  "query": [
+                    {
+                      "key": "eventoId",
+                      "value": "{{eventoId}}"
+                    }
+                  ]
                 },
                 "description": ""
               },
@@ -289,7 +364,20 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/tickets?eventoId={{eventoId}}"
+                  "raw": "{{gatewayUrl}}/api/tickets?eventoId={{eventoId}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tickets"
+                  ],
+                  "query": [
+                    {
+                      "key": "eventoId",
+                      "value": "{{eventoId}}"
+                    }
+                  ]
                 },
                 "description": ""
               },
@@ -311,7 +399,21 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/tickets/descargar?eventoId={{eventoId}}"
+                  "raw": "{{gatewayUrl}}/api/tickets/descargar?eventoId={{eventoId}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tickets",
+                    "descargar"
+                  ],
+                  "query": [
+                    {
+                      "key": "eventoId",
+                      "value": "{{eventoId}}"
+                    }
+                  ]
                 },
                 "description": "Requisito: Descargar tickets por evento. Usar Send and Download."
               },
@@ -333,7 +435,21 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/tickets/descargar?usuario={{usuario}}"
+                  "raw": "{{gatewayUrl}}/api/tickets/descargar?usuario={{usuario}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tickets",
+                    "descargar"
+                  ],
+                  "query": [
+                    {
+                      "key": "usuario",
+                      "value": "{{usuario}}"
+                    }
+                  ]
                 },
                 "description": "Requisito: Descargar tickets por usuario."
               },
@@ -355,7 +471,16 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/tickets/{{ticketId}}/pdf"
+                  "raw": "{{gatewayUrl}}/api/tickets/{{ticketId}}/pdf",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tickets",
+                    "{{ticketId}}",
+                    "pdf"
+                  ]
                 },
                 "description": ""
               },
@@ -382,7 +507,15 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/tickets/{{ticketId}}"
+                  "raw": "{{gatewayUrl}}/api/tickets/{{ticketId}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tickets",
+                    "{{ticketId}}"
+                  ]
                 },
                 "description": "Requisito: Modificar detalles del ticket.",
                 "body": {
@@ -414,7 +547,15 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/estadisticas/eventos"
+                  "raw": "{{gatewayUrl}}/api/estadisticas/eventos",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "estadisticas",
+                    "eventos"
+                  ]
                 },
                 "description": "Requisito: Reportar estadisticas de ventas y reservas por evento."
               },
@@ -436,7 +577,16 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/estadisticas/eventos/{{eventoId}}"
+                  "raw": "{{gatewayUrl}}/api/estadisticas/eventos/{{eventoId}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "estadisticas",
+                    "eventos",
+                    "{{eventoId}}"
+                  ]
                 },
                 "description": ""
               },
@@ -458,7 +608,15 @@
                 "method": "DELETE",
                 "header": [],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/tickets/{{ticketId}}"
+                  "raw": "{{gatewayUrl}}/api/tickets/{{ticketId}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tickets",
+                    "{{ticketId}}"
+                  ]
                 },
                 "description": "Requisito: Eliminar tickets especificos. Solo gerente."
               },
@@ -495,7 +653,15 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/estadisticas/eventos"
+                  "raw": "{{gatewayUrl}}/api/estadisticas/eventos",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "estadisticas",
+                    "eventos"
+                  ]
                 },
                 "description": ""
               },
@@ -517,7 +683,20 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/tickets?eventoId={{eventoId}}"
+                  "raw": "{{gatewayUrl}}/api/tickets?eventoId={{eventoId}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tickets"
+                  ],
+                  "query": [
+                    {
+                      "key": "eventoId",
+                      "value": "{{eventoId}}"
+                    }
+                  ]
                 },
                 "description": ""
               },
@@ -539,7 +718,21 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/tickets/descargar?eventoId={{eventoId}}"
+                  "raw": "{{gatewayUrl}}/api/tickets/descargar?eventoId={{eventoId}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tickets",
+                    "descargar"
+                  ],
+                  "query": [
+                    {
+                      "key": "eventoId",
+                      "value": "{{eventoId}}"
+                    }
+                  ]
                 },
                 "description": ""
               },
@@ -561,7 +754,16 @@
                 "method": "POST",
                 "header": [],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/compras/{{compraId}}/tickets"
+                  "raw": "{{gatewayUrl}}/api/compras/{{compraId}}/tickets",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "compras",
+                    "{{compraId}}",
+                    "tickets"
+                  ]
                 },
                 "description": ""
               },
@@ -588,7 +790,15 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/tickets/{{ticketId}}"
+                  "raw": "{{gatewayUrl}}/api/tickets/{{ticketId}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tickets",
+                    "{{ticketId}}"
+                  ]
                 },
                 "description": "",
                 "body": {
@@ -619,7 +829,15 @@
                 "method": "DELETE",
                 "header": [],
                 "url": {
-                  "raw": "{{gatewayUrl}}/api/tickets/{{ticketId}}"
+                  "raw": "{{gatewayUrl}}/api/tickets/{{ticketId}}",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "tickets",
+                    "{{ticketId}}"
+                  ]
                 },
                 "description": ""
               },
