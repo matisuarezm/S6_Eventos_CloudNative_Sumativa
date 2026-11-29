@@ -1,13 +1,13 @@
 {
   "info": {
-    "name": "Eventos Cloud Native - Semanas 1 a 5",
+    "name": "Eventos Cloud Native - Semanas 1 a 6",
     "description": "Pruebas de eventos-service y ventas-service. Cambia la variable 'host' por la IP elastica de tu EC2 (o localhost).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "host",
-      "value": "localhost"
+      "value": "184.197.226.230"
     },
     {
       "key": "eventosUrl",
@@ -42,16 +42,603 @@
       "value": "4b6c5993-ccad-4a90-b661-f28831404e77"
     },
     {
-      "key": "clientSecret",
-      "value": "",
-      "description": "Valor del secreto de cliente de Azure. No se guarda en el repositorio: completarlo localmente."
+      "key": "gatewayUrl",
+      "value": "https://wwyj9t8e6l.execute-api.us-east-1.amazonaws.com"
     },
     {
-      "key": "gatewayUrl",
-      "value": "https://emfvol7pre.execute-api.us-east-1.amazonaws.com/S4cloudNativeG10"
+      "key": "tokenGerente",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tokenVendedor",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
+    {
+      "name": "Semana 6 - Sumativa (API Gateway + Azure AD B2C + roles)",
+      "description": "Todas las llamadas pasan por el API Gateway. Antes de ejecutar: pega en las variables tokenGerente y tokenVendedor el token de cada usuario (user flow -> jwt.ms, dura 1 hora).",
+      "item": [
+        {
+          "name": "A. Sin token",
+          "item": [
+            {
+              "name": "1. Gateway sin token -> 401 (API Gateway)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/eventos"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 401 - lo rechaza el autorizador JWT', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "2. Gateway sin token (ventas) -> 401",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/estadisticas/eventos"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "3. EC2 directo sin token -> 401 (Spring Security)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{ventasUrl}}/api/compras"
+                },
+                "description": "",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 401 - aunque se salte el Gateway', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "B. Gerente (acceso completo)",
+          "auth": {
+            "type": "bearer",
+            "bearer": [
+              {
+                "key": "token",
+                "value": "{{tokenGerente}}",
+                "type": "string"
+              }
+            ]
+          },
+          "item": [
+            {
+              "name": "1. Listar eventos",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/eventos"
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "const e = pm.response.json(); if (e.length) pm.collectionVariables.set('eventoId', e[0].id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "2. Comprar entradas",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/compras"
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"eventoId\": {{eventoId}},\n  \"cantidad\": 2,\n  \"nombreCliente\": \"Camila Rojas\",\n  \"emailCliente\": \"camila.rojas@correo.cl\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('compraId', pm.response.json().idCompra);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "3. Generar tickets (quedan en EFS)",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/compras/{{compraId}}/tickets?subirAutomaticamente=false"
+                },
+                "description": "Requisito: Generar tickets. Solo gerente."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 201 - generar tickets', () => pm.response.to.have.status(201));",
+                      "const t = pm.response.json(); pm.collectionVariables.set('ticketId', t[0].id);",
+                      "pm.collectionVariables.set('eventoId', t[0].eventoId); pm.collectionVariables.set('usuario', t[0].usuario);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "4. Subir un ticket a S3",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/tickets/{{ticketId}}/s3"
+                },
+                "description": "Requisito: Subir tickets a S3."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 - subir a S3', () => pm.response.to.have.status(200));",
+                      "pm.test('Quedo en S3', () => pm.expect(pm.response.json().estado).to.eql('SUBIDO_S3'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "5. Subir pendientes del evento a S3",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/tickets/s3/pendientes?eventoId={{eventoId}}"
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "6. Historial de tickets del evento",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/tickets?eventoId={{eventoId}}"
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "7. Descargar tickets por evento (ZIP)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/tickets/descargar?eventoId={{eventoId}}"
+                },
+                "description": "Requisito: Descargar tickets por evento. Usar Send and Download."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 - descargar por evento', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "8. Descargar tickets por usuario (ZIP)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/tickets/descargar?usuario={{usuario}}"
+                },
+                "description": "Requisito: Descargar tickets por usuario."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 - descargar por usuario', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "9. Descargar un ticket (PDF)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/tickets/{{ticketId}}/pdf"
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "10. Modificar ticket",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/tickets/{{ticketId}}"
+                },
+                "description": "Requisito: Modificar detalles del ticket.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombreAsistente\": \"Pedro Soto\",\n  \"sector\": \"VIP\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 - modificar', () => pm.response.to.have.status(200));",
+                      "pm.test('Datos actualizados', () => pm.expect(pm.response.json().sector).to.eql('VIP'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "11. Estadisticas de todos los eventos",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/estadisticas/eventos"
+                },
+                "description": "Requisito: Reportar estadisticas de ventas y reservas por evento."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 - estadisticas', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "12. Estadisticas de un evento",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/estadisticas/eventos/{{eventoId}}"
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "13. Eliminar ticket",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/tickets/{{ticketId}}"
+                },
+                "description": "Requisito: Eliminar tickets especificos. Solo gerente."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 - eliminar', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "C. Vendedor (solo consulta)",
+          "auth": {
+            "type": "bearer",
+            "bearer": [
+              {
+                "key": "token",
+                "value": "{{tokenVendedor}}",
+                "type": "string"
+              }
+            ]
+          },
+          "item": [
+            {
+              "name": "1. Vendedor consulta estadisticas -> 200",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/estadisticas/eventos"
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200 - vendedor puede consultar', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "2. Vendedor consulta historial -> 200",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/tickets?eventoId={{eventoId}}"
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "3. Vendedor descarga tickets por evento -> 200",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/tickets/descargar?eventoId={{eventoId}}"
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "4. Vendedor intenta generar tickets -> 403",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/compras/{{compraId}}/tickets"
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 403 - rol insuficiente', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "5. Vendedor intenta modificar ticket -> 403",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/tickets/{{ticketId}}"
+                },
+                "description": "",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombreAsistente\": \"Intento vendedor\",\n  \"sector\": \"General\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 403', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "6. Vendedor intenta eliminar ticket -> 403",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/tickets/{{ticketId}}"
+                },
+                "description": ""
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 403 - solo gerente puede eliminar', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
     {
       "name": "Eventos (eventos-service :8081)",
       "item": [
@@ -1362,51 +1949,11 @@
     }
   ],
   "auth": {
-    "type": "oauth2",
-    "oauth2": [
+    "type": "bearer",
+    "bearer": [
       {
-        "key": "tokenName",
-        "value": "Azure_Aws",
-        "type": "string"
-      },
-      {
-        "key": "grant_type",
-        "value": "client_credentials",
-        "type": "string"
-      },
-      {
-        "key": "accessTokenUrl",
-        "value": "https://login.microsoftonline.com/{{tenantId}}/oauth2/v2.0/token",
-        "type": "string"
-      },
-      {
-        "key": "clientId",
-        "value": "{{clientId}}",
-        "type": "string"
-      },
-      {
-        "key": "clientSecret",
-        "value": "{{clientSecret}}",
-        "type": "string"
-      },
-      {
-        "key": "scope",
-        "value": "https://cloudnativeg10.onmicrosoft.com/{{clientId}}/.default",
-        "type": "string"
-      },
-      {
-        "key": "client_authentication",
-        "value": "header",
-        "type": "string"
-      },
-      {
-        "key": "addTokenTo",
-        "value": "header",
-        "type": "string"
-      },
-      {
-        "key": "headerPrefix",
-        "value": "Bearer",
+        "key": "token",
+        "value": "{{tokenGerente}}",
         "type": "string"
       }
     ]

@@ -169,9 +169,11 @@ Regla general: **GET** (consultar) → `gerente` o `vendedor`; **POST / PUT / DE
 | `JWK_SET_URI` (opcional, ya tiene valor por defecto) | `https://cloudnativeg10.b2clogin.com/cloudnativeg10.onmicrosoft.com/b2c_1_cloudnativeg10_registrologin/discovery/v2.0/keys` |
 | `ROLE_CLAIM` (opcional) | `extension_consultaRole` |
 
-### API Gateway (`APIGWCloudNativeS6`, stage `S6cloudNativeG10`)
+### API Gateway (`CloudeNativeCDY2204`, id `wwyj9t8e6l`, stage `$default`)
 
-HTTP API con **todas** las rutas de ambos microservicios y el autorizador JWT `AzureB2C-JWT`
+URL de invocación: `https://wwyj9t8e6l.execute-api.us-east-1.amazonaws.com`
+
+HTTP API con **todas** las rutas (24 rutas = método + path, sobre 16 integraciones) de ambos microservicios y el autorizador JWT `AzureB2C-JWT`
 (emisor = `ISSUER_URI`, audiencia = `AUDIENCE`, origen `$request.header.Authorization`) adjunto a cada ruta.
 Las integraciones son HTTP (método ANY) hacia `http://184.197.226.230:8081/...` (eventos) y `:8082/...` (ventas).
 En el Gateway las variables de ruta se llaman `{id}` aunque en Spring se llamen `compraId` o `eventoId`.
@@ -204,7 +206,11 @@ En el Gateway las variables de ruta se llaman `{id}` aunque en Spring se llamen 
 | S3 | bucket `cloudenativebackets3` |
 | Oracle | usuario/esquema `EVENTOS_S6` (tablas creadas por Hibernate), conexión con wallet en `~/eventos-app/wallet` |
 
-### Pruebas esperadas
+### Pruebas en Postman
+
+Carpeta **Semana 6 - Sumativa** de la colección: variables `tokenGerente` y `tokenVendedor` (token copiado desde jwt.ms
+después de ejecutar el user flow; dura 1 hora). Subcarpetas: *A. Sin token* (401), *B. Gerente* (los 6 requisitos completos)
+y *C. Vendedor* (consultas 200; generar, modificar y eliminar 403).
 
 | Prueba | Resultado |
 |---|---|
